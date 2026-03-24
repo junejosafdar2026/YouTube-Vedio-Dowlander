@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ShortsGrab — Download YouTube Shorts</title>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050508;
+      --surface: #0f0f14;
+      --surface2: #17171f;
+      --border: #222230;
+      --accent: #ff0050;
+      --accent2: #ff6b00;
+      --text: #f2f2f8;
+      --muted: #6b6b88;
+      --glow: rgba(255, 0, 80, 0.18);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── animated noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    /* ── big glow blob ── */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(80px);
+      opacity: 0.35;
+    }
+    .blob-1 {
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, #ff0050, transparent 70%);
+      top: -200px; left: -100px;
+      animation: blobFloat 8s ease-in-out infinite alternate;
+    }
+    .blob-2 {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #ff6b00, transparent 70%);
+      bottom: -150px; right: -100px;
+      animation: blobFloat 10s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes blobFloat {
+      from { transform: translateY(0) scale(1); }
+      to   { transform: translateY(40px) scale(1.08); }
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 24px 48px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      background: rgba(5,5,8,0.7);
+    }
+
+    .nav-logo {
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: 1.5rem;
+      letter-spacing: 1px;
+      color: var(--text);
+    }
+    .nav-logo span {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-pill {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative; z-index: 2;
+      display: flex; flex-direction: column; align-items: center;
+      text-align: center;
+      padding: 90px 24px 60px;
+    }
+
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,0,80,0.08);
+      border: 1px solid rgba(255,0,80,0.25);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 32px;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .hero-tag::before {
+      content: '';
+      width: 7px; height: 7px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 1.5s ease infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.6); }
+    }
+
+    .hero h1 {
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: clamp(3.2rem, 10vw, 7.5rem);
+      line-height: 0.9;
+      letter-spacing: 2px;
+      margin-bottom: 24px;
+      animation: fadeDown 0.6s 0.1s ease both;
+    }
+
+    .hero h1 .line-accent {
+      display: block;
+      background: linear-gradient(90deg, var(--accent) 0%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.1rem;
+      font-weight: 300;
+      max-width: 480px;
+      line-height: 1.7;
+      margin-bottom: 52px;
+      animation: fadeDown 0.6s 0.2s ease both;
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── INPUT CARD ── */
+    .input-card {
+      position: relative; z-index: 2;
+      width: 100%; max-width: 660px;
+      margin: 0 auto;
+      animation: fadeDown 0.6s 0.3s ease both;
+    }
+
+    .input-card::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: 21px;
+      background: linear-gradient(135deg, rgba(255,0,80,0.4), rgba(255,107,0,0.2), transparent 60%);
+      z-index: -1;
+    }
+
+    .input-inner {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 28px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .url-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      min-width: 0;
+    }
+    .url-input::placeholder { color: #3a3a52; }
+    .url-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,0,80,0.12);
+    }
+
+    .btn-go {
+      display: flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border: none; border-radius: 12px;
+      padding: 16px 26px;
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 1px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 6px 28px rgba(255,0,80,0.35);
+    }
+    .btn-go:hover { opacity: 0.9; box-shadow: 0 8px 36px rgba(255,0,80,0.5); }
+    .btn-go:active { transform: scale(0.96); }
+    .btn-go:disabled { background: #2a2a3a; box-shadow: none; cursor: not-allowed; color: #555; }
+
+    .btn-go svg { transition: transform 0.2s; }
+    .btn-go:hover svg { transform: translateX(3px); }
+
+    /* ── STATUS ── */
+    .status-bar {
+      display: none;
+      align-items: center; gap: 10px;
+      padding: 13px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+    .status-bar.loading {
+      display: flex;
+      background: rgba(255,0,80,0.06);
+      border: 1px solid rgba(255,0,80,0.18);
+      color: #ff7799;
+    }
+    .status-bar.error {
+      display: flex;
+      background: rgba(255,60,60,0.07);
+      border: 1px solid rgba(255,60,60,0.2);
+      color: #ff6b6b;
+    }
+
+    .spin {
+      width: 15px; height: 15px; flex-shrink: 0;
+      border: 2px solid rgba(255,0,80,0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESULT ── */
+    .result-panel {
+      display: none;
+      margin-top: 20px;
+      animation: fadeUp 0.4s ease both;
+    }
+    .result-panel.show { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .video-info {
+      display: flex; gap: 16px; align-items: flex-start;
+      padding: 18px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+
+    .thumb-box {
+      width: 100px; height: 56px;
+      border-radius: 8px; overflow: hidden;
+      flex-shrink: 0;
+      background: #111;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    /* Shorts = portrait aspect hint */
+    .thumb-box.shorts-thumb {
+      width: 50px; height: 88px;
+    }
+    .thumb-box img { width: 100%; height: 100%; object-fit: cover; }
+
+    .vid-title { font-weight: 700; font-size: 0.92rem; line-height: 1.4; margin-bottom: 5px; }
+    .vid-channel { font-size: 0.78rem; color: var(--muted); }
+
+    /* format buttons */
+    .fmt-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .fmt-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 480px) {
+      .fmt-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .fmt-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 10px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .fmt-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .fmt-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(255,0,80,0.2);
+    }
+    .fmt-btn:hover::after { opacity: 0.07; }
+
+    .fmt-btn .f-icon { font-size: 1.5rem; position: relative; z-index: 1; }
+    .fmt-btn .f-name { font-size: 0.82rem; font-weight: 700; color: var(--text); position: relative; z-index: 1; }
+    .fmt-btn .f-sub  { font-size: 0.7rem; color: var(--muted); position: relative; z-index: 1; }
+
+    /* ── FEATURES ── */
+    .features {
+      position: relative; z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      max-width: 800px;
+      margin: 70px auto 0;
+      padding: 0 24px;
+    }
+
+    .feat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 22px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .feat:hover { border-color: rgba(255,0,80,0.3); transform: translateY(-4px); }
+
+    .feat-icon {
+      font-size: 1.8rem;
+      margin-bottom: 12px;
+      display: block;
+    }
+    .feat-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; }
+    .feat-desc  { font-size: 0.8rem; color: var(--muted); line-height: 1.6; }
+
+    /* ── HOW TO ── */
+    .howto {
+      position: relative; z-index: 2;
+      max-width: 800px;
+      margin: 70px auto 0;
+      padding: 0 24px;
+      text-align: center;
+    }
+
+    .section-title {
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      letter-spacing: 1px;
+      margin-bottom: 40px;
+    }
+    .section-title span {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .step-card::before {
+      content: attr(data-num);
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: 5rem;
+      color: var(--accent);
+      opacity: 0.06;
+      position: absolute;
+      top: -10px; right: 10px;
+      line-height: 1;
+    }
+
+    .step-num-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      font-family: 'Black Han Sans', sans-serif;
+      font-size: 1rem;
+      color: #fff;
+      margin-bottom: 14px;
+    }
+
+    .step-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; }
+    .step-info { font-size: 0.8rem; color: var(--muted); line-height: 1.6; }
+
+    /* ── DISCLAIMER ── */
+    .disclaimer {
+      position: relative; z-index: 2;
+      max-width: 660px;
+      margin: 60px auto 0;
+      padding: 0 24px;
+    }
+
+    .disc-box {
+      background: rgba(255,0,80,0.04);
+      border: 1px solid rgba(255,0,80,0.15);
+      border-radius: 14px;
+      padding: 20px 24px;
+      font-size: 0.82rem;
+      color: #c084a0;
+      line-height: 1.7;
+    }
+    .disc-box strong { color: var(--accent); }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative; z-index: 2;
+      text-align: center;
+      padding: 50px 24px 32px;
+      color: #333348;
+      font-size: 0.78rem;
+    }
+
+    footer a { color: #55556a; text-decoration: none; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      nav { padding: 18px 20px; }
+      .hero { padding: 60px 20px 40px; }
+      .input-inner { padding: 20px 16px; }
+      .input-row { flex-direction: column; }
+      .btn-go { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">Shorts<span>Grab</span></div>
+    <div class="nav-pill">100% Free · No Login</div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-tag">YouTube Shorts Downloader</div>
+    <h1>
+      GRAB ANY
+      <span class="line-accent">SHORT</span>
+      IN SECONDS
+    </h1>
+    <p>Paste your YouTube Shorts link below. Pick your format. Done. No watermarks, no signup, no nonsense.</p>
+
+    <!-- INPUT CARD -->
+    <div class="input-card">
+      <div class="input-inner">
+        <div class="input-row">
+          <input
+            id="urlInput"
+            class="url-input"
+            type="url"
+            placeholder="https://youtube.com/shorts/..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="btn-go" id="goBtn" onclick="handleGo()">
+            GRAB
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- status -->
+        <div class="status-bar" id="statusBar">
+          <div class="spin" id="statusSpin"></div>
+          <span id="statusMsg">Fetching video info…</span>
+        </div>
+
+        <!-- result -->
+        <div class="result-panel" id="resultPanel">
+          <div class="video-info">
+            <div class="thumb-box" id="thumbBox">
+              <img id="thumbImg" src="" alt="thumbnail"/>
+            </div>
+            <div>
+              <div class="vid-title" id="vidTitle">—</div>
+              <div class="vid-channel" id="vidChannel">—</div>
+            </div>
+          </div>
+
+          <div class="fmt-label">Choose Format</div>
+          <div class="fmt-grid" id="fmtGrid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <div class="features">
+    <div class="feat">
+      <span class="feat-icon">⚡</span>
+      <div class="feat-title">Instant Download</div>
+      <div class="feat-desc">Paste, click, done. No waiting around, no unnecessary steps.</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🎯</span>
+      <div class="feat-title">Shorts Optimized</div>
+      <div class="feat-desc">Built specifically for YouTube Shorts — vertical 9:16 format preserved.</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🎵</span>
+      <div class="feat-title">Audio Extract</div>
+      <div class="feat-desc">Grab just the audio as MP3 from any Short in one click.</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🔒</span>
+      <div class="feat-title">No Data Stored</div>
+      <div class="feat-desc">We never store your URLs or any personal data. Zero tracking.</div>
+    </div>
+  </div>
+
+  <!-- HOW TO -->
+  <section class="howto">
+    <h2 class="section-title">HOW IT <span>WORKS</span></h2>
+    <div class="steps-row">
+      <div class="step-card" data-num="1">
+        <div class="step-num-badge">1</div>
+        <div class="step-name">Copy the Link</div>
+        <div class="step-info">Open your YouTube Short, tap Share → Copy link.</div>
+      </div>
+      <div class="step-card" data-num="2">
+        <div class="step-num-badge">2</div>
+        <div class="step-name">Paste It Here</div>
+        <div class="step-info">Paste the URL into the box above and hit GRAB.</div>
+      </div>
+      <div class="step-card" data-num="3">
+        <div class="step-num-badge">3</div>
+        <div class="step-name">Pick Quality</div>
+        <div class="step-info">Choose MP4 (video) or MP3 (audio) and your preferred quality.</div>
+      </div>
+      <div class="step-card" data-num="4">
+        <div class="step-num-badge">4</div>
+        <div class="step-name">Download!</div>
+        <div class="step-info">Your file downloads instantly to your device. Done!</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISCLAIMER -->
+  <div class="disclaimer">
+    <div class="disc-box">
+      <strong>⚠ Important:</strong> Downloads are handled via <strong>cobalt.tools</strong>, a free open-source privacy-respecting service. Only download videos you own or have permission to download. Downloading copyrighted content may violate YouTube's Terms of Service and applicable laws. This tool is for <strong>personal use only</strong>.
+    </div>
+  </div>
+
+  <footer>
+    <p>ShortsGrab &nbsp;·&nbsp; Powered by <a href="https://cobalt.tools" target="_blank">cobalt.tools</a> &nbsp;·&nbsp; Personal use only</p>
+  </footer>
+
+  <script>
+    // ── helpers ──
+    function extractId(url) {
+      try {
+        const u = new URL(url);
+        if (u.hostname === 'youtu.be') return u.pathname.slice(1).split('?')[0];
+        const sm = u.pathname.match(/\/shorts\/([^/?&]+)/);
+        if (sm) return sm[1];
+        return u.searchParams.get('v');
+      } catch { return null; }
+    }
+
+    function isShort(url) {
+      return url.includes('/shorts/');
+    }
+
+    function setStatus(type, msg, spinner = false) {
+      const bar  = document.getElementById('statusBar');
+      const spin = document.getElementById('statusSpin');
+      const txt  = document.getElementById('statusMsg');
+      bar.className  = 'status-bar ' + type;
+      txt.textContent = msg;
+      spin.style.display = spinner ? 'block' : 'none';
+      bar.style.display  = 'flex';
+    }
+
+    function hideStatus() {
+      document.getElementById('statusBar').style.display = 'none';
+    }
+
+    function showResult(videoId, title, channel, url) {
+      // thumbnail
+      const thumbBox = document.getElementById('thumbBox');
+      const thumbImg = document.getElementById('thumbImg');
+      if (isShort(url)) thumbBox.classList.add('shorts-thumb');
+      thumbImg.src = `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+
+      document.getElementById('vidTitle').textContent   = title;
+      document.getElementById('vidChannel').textContent = '📺 ' + channel;
+
+      // formats — all open cobalt.tools with the url pre-filled
+      const formats = [
+        { icon: '🎬', name: 'MP4 1080p', sub: 'Full HD',   q: '1080' },
+        { icon: '🎥', name: 'MP4 720p',  sub: 'HD',        q: '720'  },
+        { icon: '📹', name: 'MP4 480p',  sub: 'Standard',  q: '480'  },
+        { icon: '🎵', name: 'MP3',       sub: 'Audio only', q: 'mp3' },
+      ];
+
+      const grid = document.getElementById('fmtGrid');
+      grid.innerHTML = '';
+      const encoded = encodeURIComponent(url);
+
+      formats.forEach(f => {
+        const a = document.createElement('a');
+        a.className = 'fmt-btn';
+        a.href      = `https://cobalt.tools/?u=${encoded}`;
+        a.target    = '_blank';
+        a.rel       = 'noopener noreferrer';
+        a.innerHTML = `
+          <span class="f-icon">${f.icon}</span>
+          <span class="f-name">${f.name}</span>
+          <span class="f-sub">${f.sub}</span>
+        `;
+        grid.appendChild(a);
+      });
+
+      document.getElementById('resultPanel').classList.add('show');
+    }
+
+    // ── main handler ──
+    async function handleGo() {
+      const raw = document.getElementById('urlInput').value.trim();
+      const btn = document.getElementById('goBtn');
+      document.getElementById('resultPanel').classList.remove('show');
+
+      if (!raw) {
+        setStatus('error', '⚠ Paste a YouTube Shorts link first!');
+        return;
+      }
+
+      const id = extractId(raw);
+      if (!id) {
+        setStatus('error', '⚠ Invalid YouTube URL. Try: youtube.com/shorts/... or youtu.be/...');
+        return;
+      }
+
+      btn.disabled = true;
+      setStatus('loading', 'Fetching video info…', true);
+
+      try {
+        const res  = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        hideStatus();
+        showResult(id, data.title || 'YouTube Video', data.author_name || 'YouTube', raw);
+      } catch {
+        // fallback — still works, just no title
+        hideStatus();
+        showResult(id, 'YouTube Short', 'YouTube', raw);
+      }
+
+      btn.disabled = false;
+    }
+
+    // Enter key
+    document.getElementById('urlInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleGo();
+    });
+
+    // Auto-run on paste
+    document.getElementById('urlInput').addEventListener('paste', () => {
+      setTimeout(() => {
+        const v = document.getElementById('urlInput').value.trim();
+        if (v.includes('youtube') || v.includes('youtu.be')) handleGo();
+      }, 80);
+    });
+  </script>
+</body>
+</html>
